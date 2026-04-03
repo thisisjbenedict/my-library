@@ -1,0 +1,771 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>MyBookshelf — Personal Library Portal</title>
+<script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<script src="https://unpkg.com/@supabase/supabase-js@2"></script>
+<script src="https://unpkg.com/xlsx/dist/xlsx.full.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&family=DM+Sans:wght@300;400;500&display=swap');
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{font-family:'DM Sans',sans-serif;background:#0f0e0c;color:#e8e2d9;min-height:100vh}
+:root{
+  --cream:#e8e2d9;--amber:#c8873a;--amber-light:#e8a855;
+  --surface:#1a1815;--surface2:#242220;--surface3:#2e2b28;
+  --border:#3a3632;--muted:#8a8278;
+}
+.app{display:flex;flex-direction:column;min-height:100vh}
+.header{background:var(--surface);border-bottom:1px solid var(--border);padding:0 2rem;display:flex;align-items:center;justify-content:space-between;height:64px;position:sticky;top:0;z-index:100}
+.logo{font-family:'Playfair Display',serif;font-size:1.4rem;color:var(--amber);letter-spacing:0.03em}
+.logo span{color:var(--cream);font-weight:400}
+.nav-tabs{display:flex;gap:4px}
+.nav-tab{padding:6px 14px;border-radius:6px;border:none;background:transparent;color:var(--muted);cursor:pointer;font-family:'DM Sans',sans-serif;font-size:13px;font-weight:500;transition:all 0.2s}
+.nav-tab:hover{color:var(--cream);background:var(--surface2)}
+.nav-tab.active{color:var(--amber);background:var(--surface3)}
+.header-right{display:flex;align-items:center;gap:12px}
+.admin-badge{font-size:11px;background:#2a2010;color:var(--amber);border:1px solid #5a4010;padding:3px 10px;border-radius:20px}
+.login-btn{padding:6px 16px;border-radius:6px;border:1px solid var(--border);background:transparent;color:var(--cream);cursor:pointer;font-size:13px;font-family:'DM Sans',sans-serif;transition:all 0.2s}
+.login-btn:hover{border-color:var(--amber);color:var(--amber)}
+.main{flex:1;padding:2rem;max-width:1400px;margin:0 auto;width:100%}
+.filter-bar{display:flex;gap:10px;margin-bottom:1.5rem;flex-wrap:wrap;align-items:center}
+.filter-select,.search-input{background:var(--surface);border:1px solid var(--border);color:var(--cream);padding:8px 12px;border-radius:8px;font-family:'DM Sans',sans-serif;font-size:13px;outline:none;transition:border-color 0.2s}
+.filter-select:focus,.search-input:focus{border-color:var(--amber)}
+.search-input{min-width:220px;flex:1;max-width:320px}
+.filter-select option{background:var(--surface)}
+.btn{padding:8px 18px;border-radius:8px;border:none;cursor:pointer;font-family:'DM Sans',sans-serif;font-size:13px;font-weight:500;transition:all 0.2s;display:inline-flex;align-items:center;gap:6px}
+.btn-amber{background:var(--amber);color:#1a1000}
+.btn-amber:hover{background:var(--amber-light)}
+.btn-outline{background:transparent;border:1px solid var(--border);color:var(--cream)}
+.btn-outline:hover{border-color:var(--amber);color:var(--amber)}
+.btn-danger{background:#5a1a1a;color:#f0a0a0;border:1px solid #8b3a3a}
+.btn-danger:hover{background:#8b3a3a}
+.btn-green{background:#1a3a1a;color:#7ab87a;border:1px solid #3a6a3a}
+.btn-green:hover{background:#2a5a2a}
+.btn-sm{padding:5px 12px;font-size:12px}
+.books-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:1.2rem}
+.book-card{background:var(--surface);border:1px solid var(--border);border-radius:12px;overflow:hidden;transition:all 0.25s;cursor:pointer}
+.book-card:hover{border-color:var(--amber);transform:translateY(-3px)}
+.book-cover{height:160px;display:flex;align-items:center;justify-content:center;font-size:3rem}
+.book-info{padding:12px}
+.book-title{font-family:'Playfair Display',serif;font-size:14px;font-weight:600;color:var(--cream);margin-bottom:4px;line-height:1.3}
+.book-author{font-size:12px;color:var(--muted);margin-bottom:6px}
+.book-meta{display:flex;justify-content:space-between;align-items:center;margin-top:8px}
+.book-price{font-size:13px;font-weight:500;color:var(--amber-light)}
+.badge{font-size:10px;padding:2px 8px;border-radius:20px;font-weight:500}
+.badge-lang{background:#1a2a1a;color:#7ab87a;border:1px solid #3a6a3a}
+.badge-genre{background:#1a1a2a;color:#7a7ab8;border:1px solid #3a3a6a}
+.badge-borrowed{background:#2a1a1a;color:#c87a7a;border:1px solid #6a3a3a}
+.badge-lent{background:#2a2010;color:var(--amber);border:1px solid #5a4010}
+.badge-available{background:#1a2a1a;color:#7ab87a;border:1px solid #3a6a3a}
+.stats-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:1.5rem}
+.stat-card{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:16px 20px}
+.stat-label{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:6px}
+.stat-value{font-family:'Playfair Display',serif;font-size:28px;color:var(--cream)}
+.stat-sub{font-size:11px;color:var(--muted);margin-top:2px}
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,0.75);z-index:200;display:flex;align-items:center;justify-content:center;padding:1rem}
+.modal{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:2rem;width:100%;max-width:520px;max-height:90vh;overflow-y:auto}
+.modal-title{font-family:'Playfair Display',serif;font-size:1.3rem;color:var(--amber);margin-bottom:1.5rem}
+.form-group{margin-bottom:1rem}
+.form-label{font-size:12px;color:var(--muted);display:block;margin-bottom:5px;text-transform:uppercase;letter-spacing:0.06em}
+.form-input,.form-select{width:100%;background:var(--surface2);border:1px solid var(--border);color:var(--cream);padding:9px 12px;border-radius:8px;font-family:'DM Sans',sans-serif;font-size:13px;outline:none;transition:border-color 0.2s}
+.form-input:focus,.form-select:focus{border-color:var(--amber)}
+.form-select option{background:var(--surface2)}
+.form-row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.modal-actions{display:flex;gap:10px;justify-content:flex-end;margin-top:1.5rem;border-top:1px solid var(--border);padding-top:1.2rem}
+.book-detail{display:flex;gap:1.5rem;flex-wrap:wrap}
+.book-detail-cover{width:120px;height:160px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:3.5rem;flex-shrink:0}
+.book-detail-info{flex:1;min-width:200px}
+.detail-title{font-family:'Playfair Display',serif;font-size:1.4rem;color:var(--cream);margin-bottom:4px}
+.detail-author{color:var(--muted);font-size:14px;margin-bottom:12px}
+.detail-row{display:flex;gap:8px;margin-bottom:8px;align-items:center;font-size:13px}
+.detail-key{color:var(--muted);min-width:80px}
+.tabs-row{display:flex;gap:0;border-bottom:1px solid var(--border);margin-bottom:1.5rem}
+.tab{padding:10px 20px;border:none;background:transparent;color:var(--muted);cursor:pointer;font-family:'DM Sans',sans-serif;font-size:13px;font-weight:500;border-bottom:2px solid transparent;transition:all 0.2s;margin-bottom:-1px}
+.tab.active{color:var(--amber);border-bottom-color:var(--amber)}
+.tab:hover:not(.active){color:var(--cream)}
+.empty-state{text-align:center;padding:4rem 2rem;color:var(--muted)}
+.empty-icon{font-size:3rem;margin-bottom:1rem;opacity:0.5}
+.book-card-actions{display:flex;gap:6px;padding:0 12px 12px}
+.chip-row{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.chip{font-size:11px;padding:3px 9px;border-radius:20px;font-weight:500}
+.table-wrap{overflow-x:auto;border-radius:10px;border:1px solid var(--border)}
+table{width:100%;border-collapse:collapse}
+th{background:var(--surface2);color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:0.08em;padding:10px 14px;text-align:left;border-bottom:1px solid var(--border)}
+td{padding:10px 14px;font-size:13px;border-bottom:1px solid var(--border);vertical-align:middle}
+tr:last-child td{border-bottom:none}
+tr:hover td{background:var(--surface2)}
+.page-title{font-family:'Playfair Display',serif;font-size:1.6rem;color:var(--cream);margin-bottom:0.3rem}
+.page-sub{color:var(--muted);font-size:13px;margin-bottom:1.5rem}
+.section-title{font-family:'Playfair Display',serif;font-size:1.1rem;color:var(--amber-light);margin-bottom:1rem}
+textarea.form-input{resize:vertical}
+.toast{position:fixed;bottom:2rem;right:2rem;background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:12px 20px;font-size:13px;z-index:999;animation:slideUp 0.3s ease}
+.toast.success{border-color:#3a6a3a;color:#7ab87a}
+.toast.error{border-color:#8b3a3a;color:#f09595}
+@keyframes slideUp{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}
+.loading{display:flex;align-items:center;justify-content:center;padding:4rem;gap:12px;color:var(--muted)}
+.spinner{width:20px;height:20px;border:2px solid var(--border);border-top-color:var(--amber);border-radius:50%;animation:spin 0.8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.setup-box{background:var(--surface);border:1px solid var(--amber);border-radius:14px;padding:2rem;max-width:600px;margin:2rem auto}
+.setup-title{font-family:'Playfair Display',serif;font-size:1.4rem;color:var(--amber);margin-bottom:1rem}
+.setup-step{display:flex;gap:12px;margin-bottom:1.2rem;align-items:flex-start}
+.step-num{background:var(--amber);color:#1a1000;width:24px;height:24px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;flex-shrink:0;margin-top:2px}
+.step-text{font-size:13px;line-height:1.6;color:var(--cream)}
+.step-text code{background:var(--surface2);padding:1px 6px;border-radius:4px;font-family:monospace;font-size:12px;color:var(--amber-light)}
+.step-text a{color:var(--amber);text-decoration:none}
+.step-text a:hover{text-decoration:underline}
+.config-input{width:100%;background:var(--surface2);border:1px solid var(--border);color:var(--cream);padding:10px 14px;border-radius:8px;font-family:monospace;font-size:12px;outline:none;margin-top:6px;transition:border-color 0.2s}
+.config-input:focus{border-color:var(--amber)}
+.sql-block{background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:12px;font-family:monospace;font-size:11px;color:#7ab87a;margin-top:8px;white-space:pre;overflow-x:auto;line-height:1.6}
+.import-zone{border:2px dashed var(--border);border-radius:10px;padding:2rem;text-align:center;cursor:pointer;transition:all 0.2s;color:var(--muted);font-size:13px;margin-bottom:1rem}
+.import-zone:hover,.import-zone.drag{border-color:var(--amber);color:var(--cream)}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const {useState, useMemo, useEffect, useCallback, useRef} = React;
+
+// ── Config ──────────────────────────────────────────────────────────────────
+const CONFIG_KEY = 'mybookshelf_config';
+const COVERS = ['📚','📖','📗','📘','📙','📕','🗒️','📓','📔','📒'];
+const COLORS = ['#1a2a3a','#2a1a3a','#1a3a2a','#3a2a1a','#2a3a1a','#1a2a2a','#3a1a2a','#2a1a1a'];
+const GENRES = ['All','Fiction','Non-fiction','Self-help','Literature','Historical','Science','Biography'];
+const LANGS  = ['All','English','Tamil','Hindi','French','German','Spanish','Other'];
+
+function getSavedConfig() {
+  try { return JSON.parse(localStorage.getItem(CONFIG_KEY)) || {}; } catch { return {}; }
+}
+
+// ── Supabase helpers ─────────────────────────────────────────────────────────
+function makeClient(url, key) {
+  return window.supabase.createClient(url, key);
+}
+
+// ── Toast ────────────────────────────────────────────────────────────────────
+function Toast({msg, type, onDone}) {
+  useEffect(() => { const t = setTimeout(onDone, 2800); return () => clearTimeout(t); }, []);
+  return <div className={`toast ${type}`}>{msg}</div>;
+}
+
+// ── SQL to show user ─────────────────────────────────────────────────────────
+const SETUP_SQL = `create table books (
+  id uuid default gen_random_uuid() primary key,
+  title text not null,
+  author text not null,
+  price numeric default 0,
+  lang text default 'English',
+  genre text default 'Fiction',
+  status text default 'available',
+  description text,
+  lent_to text,
+  borrowed_from text,
+  emoji text default '📚',
+  cover_color text default '#1a2a3a',
+  created_at timestamptz default now()
+);
+
+-- Allow public read, authenticated write
+alter table books enable row level security;
+
+create policy "Public read" on books
+  for select using (true);
+
+create policy "Auth insert" on books
+  for insert with check (auth.role() = 'authenticated');
+
+create policy "Auth update" on books
+  for update using (auth.role() = 'authenticated');
+
+create policy "Auth delete" on books
+  for delete using (auth.role() = 'authenticated');`;
+
+// ── Setup Screen ─────────────────────────────────────────────────────────────
+function SetupScreen({onSave}) {
+  const [url,  setUrl]  = useState('');
+  const [key,  setKey]  = useState('');
+  const [email,setEmail]= useState('');
+  const [pass, setPass] = useState('');
+  const [err,  setErr]  = useState('');
+  const [testing, setTesting] = useState(false);
+  const [copied, setCopied] = useState(false);
+
+  async function handleSave() {
+    if (!url || !key || !email || !pass) { setErr('Please fill in all fields.'); return; }
+    setTesting(true); setErr('');
+    try {
+      const client = makeClient(url.trim(), key.trim());
+      const { error: signErr } = await client.auth.signInWithPassword({ email: email.trim(), password: pass });
+      if (signErr) { setErr('Auth failed: ' + signErr.message); setTesting(false); return; }
+      localStorage.setItem(CONFIG_KEY, JSON.stringify({ url: url.trim(), key: key.trim(), email: email.trim(), pass }));
+      onSave({ url: url.trim(), key: key.trim(), email: email.trim(), pass });
+    } catch(e) { setErr('Connection failed: ' + e.message); }
+    setTesting(false);
+  }
+
+  function copySQL() {
+    navigator.clipboard.writeText(SETUP_SQL);
+    setCopied(true); setTimeout(() => setCopied(false), 2000);
+  }
+
+  return (
+    <div style={{padding:'2rem'}}>
+      <div className="setup-box">
+        <div className="setup-title">⚙️ Connect to Supabase</div>
+        <p style={{fontSize:13,color:'var(--muted)',marginBottom:'1.5rem',lineHeight:1.7}}>
+          One-time setup. Your credentials are saved locally in your browser.
+        </p>
+
+        <div className="setup-step">
+          <div className="step-num">1</div>
+          <div className="step-text">
+            Go to <a href="https://supabase.com" target="_blank">supabase.com</a> → Create a free project → wait ~2 min for it to start.
+          </div>
+        </div>
+
+        <div className="setup-step">
+          <div className="step-num">2</div>
+          <div className="step-text">
+            In Supabase: go to <code>Authentication → Users → Invite user</code> (or Add user) and create your admin account with an email & password. Remember these — you'll need them below.
+          </div>
+        </div>
+
+        <div className="setup-step">
+          <div className="step-num">3</div>
+          <div className="step-text">
+            Go to <code>SQL Editor</code> in your Supabase project, paste this SQL and click Run:
+            <div className="sql-block">{SETUP_SQL}</div>
+            <button className="btn btn-outline btn-sm" style={{marginTop:8}} onClick={copySQL}>
+              {copied ? '✓ Copied!' : 'Copy SQL'}
+            </button>
+          </div>
+        </div>
+
+        <div className="setup-step">
+          <div className="step-num">4</div>
+          <div className="step-text">
+            Go to <code>Project Settings → API</code> and copy your <strong>Project URL</strong> and <strong>anon public</strong> key below:
+            <input className="config-input" placeholder="https://xxxxxxxxxxxx.supabase.co" value={url} onChange={e=>setUrl(e.target.value)}/>
+            <input className="config-input" style={{marginTop:8}} placeholder="anon public key (eyJ...)" value={key} onChange={e=>setKey(e.target.value)}/>
+          </div>
+        </div>
+
+        <div className="setup-step">
+          <div className="step-num">5</div>
+          <div className="step-text">
+            Enter the admin email & password you created in step 2:
+            <input className="config-input" placeholder="admin@email.com" value={email} onChange={e=>setEmail(e.target.value)}/>
+            <input className="config-input" style={{marginTop:8}} type="password" placeholder="password" value={pass} onChange={e=>setPass(e.target.value)}/>
+          </div>
+        </div>
+
+        {err && <div style={{color:'#f09595',fontSize:12,marginBottom:12,padding:'8px 12px',background:'#2a1a1a',borderRadius:6}}>{err}</div>}
+
+        <button className="btn btn-amber" style={{width:'100%',justifyContent:'center',padding:'11px'}} onClick={handleSave} disabled={testing}>
+          {testing ? '⏳ Testing connection...' : '🚀 Connect & Save'}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// ── Main App ─────────────────────────────────────────────────────────────────
+function App() {
+  const [config,   setConfig]   = useState(getSavedConfig);
+  const [client,   setClient]   = useState(null);
+  const [user,     setUser]     = useState(null);
+  const [books,    setBooks]    = useState([]);
+  const [loading,  setLoading]  = useState(false);
+  const [mainTab,  setMainTab]  = useState('library');
+  const [subTab,   setSubTab]   = useState('all');
+  const [search,   setSearch]   = useState('');
+  const [filterLang,   setFilterLang]   = useState('All');
+  const [filterGenre,  setFilterGenre]  = useState('All');
+  const [filterAuthor, setFilterAuthor] = useState('All');
+  const [showForm,  setShowForm]  = useState(false);
+  const [editBook,  setEditBook]  = useState(null);
+  const [viewBook,  setViewBook]  = useState(null);
+  const [showLogin, setShowLogin] = useState(false);
+  const [loginEmail,setLoginEmail]= useState('');
+  const [loginPass, setLoginPass] = useState('');
+  const [loginErr,  setLoginErr]  = useState('');
+  const [loginLoading, setLoginLoading] = useState(false);
+  const [toast,     setToast]   = useState(null);
+  const [formData,  setFormData] = useState({title:'',author:'',price:'',lang:'English',genre:'Fiction',status:'available',description:'',lent_to:'',borrowed_from:'',emoji:'📚',cover_color:'#1a2a3a'});
+  const [saving,    setSaving]  = useState(false);
+  const [showImport,setShowImport]= useState(false);
+  const fileRef = useRef();
+
+  const isConfigured = !!(config.url && config.key);
+  const isAdmin = !!user;
+
+  // Init client
+  useEffect(() => {
+    if (config.url && config.key) {
+      const c = makeClient(config.url, config.key);
+      setClient(c);
+    }
+  }, [config]);
+
+  // Fetch books when client ready
+  useEffect(() => { if (client) fetchBooks(); }, [client]);
+
+  function showToast(msg, type='success') {
+    setToast({msg, type, id: Date.now()});
+  }
+
+  async function fetchBooks() {
+    if (!client) return;
+    setLoading(true);
+    const { data, error } = await client.from('books').select('*').order('created_at', {ascending:false});
+    if (error) showToast('Failed to load books: ' + error.message, 'error');
+    else setBooks(data || []);
+    setLoading(false);
+  }
+
+  async function handleLogin() {
+    if (!loginEmail || !loginPass) return;
+    setLoginLoading(true); setLoginErr('');
+    const { data, error } = await client.auth.signInWithPassword({ email: loginEmail, password: loginPass });
+    if (error) { setLoginErr('Login failed: ' + error.message); setLoginLoading(false); return; }
+    setUser(data.user);
+    setShowLogin(false); setLoginEmail(''); setLoginPass('');
+    showToast('Logged in as admin ✓');
+    setLoginLoading(false);
+  }
+
+  async function handleLogout() {
+    await client.auth.signOut();
+    setUser(null);
+    setMainTab('library');
+    showToast('Signed out');
+  }
+
+  function openAdd() {
+    setFormData({title:'',author:'',price:'',lang:'English',genre:'Fiction',status:'available',description:'',lent_to:'',borrowed_from:'',emoji:COVERS[Math.floor(Math.random()*COVERS.length)],cover_color:COLORS[Math.floor(Math.random()*COLORS.length)]});
+    setEditBook(null); setShowForm(true);
+  }
+
+  function openEdit(b) {
+    setFormData({
+      title:b.title, author:b.author, price:b.price, lang:b.lang, genre:b.genre,
+      status:b.status, description:b.description||'', lent_to:b.lent_to||'',
+      borrowed_from:b.borrowed_from||'', emoji:b.emoji||'📚', cover_color:b.cover_color||'#1a2a3a'
+    });
+    setEditBook(b); setShowForm(true);
+  }
+
+  async function saveBook() {
+    if (!formData.title || !formData.author) { showToast('Title and Author are required.','error'); return; }
+    setSaving(true);
+    const payload = { ...formData, price: Number(formData.price)||0 };
+    let error;
+    if (editBook) {
+      ({ error } = await client.from('books').update(payload).eq('id', editBook.id));
+    } else {
+      ({ error } = await client.from('books').insert([payload]));
+    }
+    if (error) showToast('Save failed: ' + error.message, 'error');
+    else { showToast(editBook ? 'Book updated ✓' : 'Book added ✓'); setShowForm(false); fetchBooks(); }
+    setSaving(false);
+  }
+
+  async function deleteBook(id) {
+    if (!window.confirm('Delete this book from your library?')) return;
+    const { error } = await client.from('books').delete().eq('id', id);
+    if (error) showToast('Delete failed: ' + error.message, 'error');
+    else { showToast('Book deleted'); setViewBook(null); fetchBooks(); }
+  }
+
+  // ── Excel Export ──────────────────────────────────────────────────────────
+  function exportExcel() {
+    const rows = books.map(b => ({
+      Title: b.title, Author: b.author, Price: b.price, Language: b.lang,
+      Genre: b.genre, Status: b.status, 'Lent To': b.lent_to||'',
+      'Borrowed From': b.borrowed_from||'', Description: b.description||''
+    }));
+    const ws = XLSX.utils.json_to_sheet(rows);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Books');
+    XLSX.writeFile(wb, 'my_library.xlsx');
+    showToast('Exported to Excel ✓');
+  }
+
+  // ── Excel Import ──────────────────────────────────────────────────────────
+  async function importExcel(file) {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = async (e) => {
+      try {
+        const wb = XLSX.read(e.target.result, {type:'binary'});
+        const ws = wb.Sheets[wb.SheetNames[0]];
+        const rows = XLSX.utils.sheet_to_json(ws);
+        const inserts = rows.map(r => ({
+          title: r['Title']||r['title']||'Unknown',
+          author: r['Author']||r['author']||'Unknown',
+          price: Number(r['Price']||r['price']||0),
+          lang: r['Language']||r['language']||r['lang']||'English',
+          genre: r['Genre']||r['genre']||'Fiction',
+          status: r['Status']||r['status']||'available',
+          description: r['Description']||r['description']||'',
+          lent_to: r['Lent To']||r['lent_to']||'',
+          borrowed_from: r['Borrowed From']||r['borrowed_from']||'',
+          emoji: COVERS[Math.floor(Math.random()*COVERS.length)],
+          cover_color: COLORS[Math.floor(Math.random()*COLORS.length)],
+        }));
+        const { error } = await client.from('books').insert(inserts);
+        if (error) showToast('Import failed: ' + error.message, 'error');
+        else { showToast(`Imported ${inserts.length} books ✓`); setShowImport(false); fetchBooks(); }
+      } catch(err) { showToast('Could not read file: ' + err.message, 'error'); }
+    };
+    reader.readAsBinaryString(file);
+  }
+
+  const authors = useMemo(() => ['All', ...new Set(books.map(b=>b.author))], [books]);
+
+  const filtered = useMemo(() => {
+    let b = books;
+    if (subTab==='borrowed') b = b.filter(x=>x.status==='borrowed');
+    else if (subTab==='lent') b = b.filter(x=>x.status==='lent');
+    if (search) b = b.filter(x=>x.title.toLowerCase().includes(search.toLowerCase())||x.author.toLowerCase().includes(search.toLowerCase()));
+    if (filterLang!=='All') b = b.filter(x=>x.lang===filterLang);
+    if (filterGenre!=='All') b = b.filter(x=>x.genre===filterGenre);
+    if (filterAuthor&&filterAuthor!=='All') b = b.filter(x=>x.author===filterAuthor);
+    return b;
+  }, [books, subTab, search, filterLang, filterGenre, filterAuthor]);
+
+  const stats = {
+    total: books.length,
+    available: books.filter(b=>b.status==='available').length,
+    lent: books.filter(b=>b.status==='lent').length,
+    borrowed: books.filter(b=>b.status==='borrowed').length,
+  };
+
+  function StatusBadge({status}) {
+    const cfg = {available:{cls:'badge-available',label:'Available'},lent:{cls:'badge-lent',label:'Lent Out'},borrowed:{cls:'badge-borrowed',label:'Borrowed'}};
+    const c = cfg[status]||cfg.available;
+    return <span className={`badge ${c.cls}`}>{c.label}</span>;
+  }
+
+  // ── Not yet configured ────────────────────────────────────────────────────
+  if (!isConfigured) {
+    return <SetupScreen onSave={cfg => { setConfig(cfg); }}/>;
+  }
+
+  // ── Main UI ───────────────────────────────────────────────────────────────
+  return (
+    <div className="app">
+      {/* Toast */}
+      {toast && <Toast key={toast.id} msg={toast.msg} type={toast.type} onDone={()=>setToast(null)}/>}
+
+      {/* Header */}
+      <header className="header">
+        <div className="logo">📚 <span>My</span>Bookshelf</div>
+        <div className="nav-tabs">
+          <button className={`nav-tab${mainTab==='library'?' active':''}`} onClick={()=>setMainTab('library')}>Library</button>
+          <button className={`nav-tab${mainTab==='stats'?' active':''}`} onClick={()=>setMainTab('stats')}>Overview</button>
+          {isAdmin && <button className={`nav-tab${mainTab==='manage'?' active':''}`} onClick={()=>setMainTab('manage')}>Manage</button>}
+        </div>
+        <div className="header-right">
+          {isAdmin
+            ? <><span className="admin-badge">Admin</span><button className="login-btn" onClick={handleLogout}>Sign out</button></>
+            : <button className="login-btn" onClick={()=>setShowLogin(true)}>Admin Login</button>
+          }
+          <button className="btn btn-outline btn-sm" onClick={()=>{localStorage.removeItem(CONFIG_KEY);setConfig({});}} title="Disconnect Supabase">⚙</button>
+        </div>
+      </header>
+
+      <div className="main">
+
+        {/* ── Library Tab ── */}
+        {mainTab==='library' && (
+          <>
+            <div className="page-title">My Library</div>
+            <div className="page-sub">{stats.total} books in collection</div>
+
+            <div className="tabs-row">
+              {[['all','All Books'],['borrowed','Borrowed'],['lent','Lent Out']].map(([v,l])=>(
+                <button key={v} className={`tab${subTab===v?' active':''}`} onClick={()=>setSubTab(v)}>
+                  {l}{v!=='all'&&<span style={{marginLeft:6,background:'var(--surface3)',padding:'0 6px',borderRadius:20,fontSize:11}}>{v==='borrowed'?stats.borrowed:stats.lent}</span>}
+                </button>
+              ))}
+            </div>
+
+            <div className="filter-bar">
+              <input className="search-input" placeholder="Search title or author..." value={search} onChange={e=>setSearch(e.target.value)}/>
+              <select className="filter-select" value={filterLang} onChange={e=>setFilterLang(e.target.value)}>
+                {LANGS.map(l=><option key={l}>{l}</option>)}
+              </select>
+              <select className="filter-select" value={filterGenre} onChange={e=>setFilterGenre(e.target.value)}>
+                {GENRES.map(g=><option key={g}>{g}</option>)}
+              </select>
+              <select className="filter-select" value={filterAuthor} onChange={e=>setFilterAuthor(e.target.value)}>
+                {authors.map(a=><option key={a}>{a}</option>)}
+              </select>
+              {isAdmin && <button className="btn btn-amber" onClick={openAdd}>+ Add Book</button>}
+            </div>
+
+            {loading
+              ? <div className="loading"><div className="spinner"/><span>Loading your library...</span></div>
+              : filtered.length===0
+              ? <div className="empty-state"><div className="empty-icon">📭</div><div>No books match your filters</div></div>
+              : <div className="books-grid">
+                  {filtered.map(book=>(
+                    <div key={book.id} className="book-card" onClick={()=>setViewBook(book)}>
+                      <div className="book-cover" style={{background:book.cover_color||'#1a2a3a'}}>
+                        <span style={{fontSize:'3rem'}}>{book.emoji||'📚'}</span>
+                      </div>
+                      <div className="book-info">
+                        <div className="book-title">{book.title}</div>
+                        <div className="book-author">{book.author}</div>
+                        <div className="chip-row">
+                          <span className="chip badge-lang">{book.lang}</span>
+                          <span className="chip badge-genre">{book.genre}</span>
+                        </div>
+                        <div className="book-meta">
+                          <span className="book-price">₹{book.price}</span>
+                          <StatusBadge status={book.status}/>
+                        </div>
+                      </div>
+                      {isAdmin && (
+                        <div className="book-card-actions" onClick={e=>e.stopPropagation()}>
+                          <button className="btn btn-outline btn-sm" onClick={()=>openEdit(book)}>Edit</button>
+                          <button className="btn btn-danger btn-sm" onClick={()=>deleteBook(book.id)}>Delete</button>
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+            }
+          </>
+        )}
+
+        {/* ── Overview Tab ── */}
+        {mainTab==='stats' && (
+          <>
+            <div className="page-title">Library Overview</div>
+            <div className="page-sub">Your reading activity at a glance</div>
+            <div className="stats-row">
+              {[['Total Books',stats.total,'entire collection'],['Available',stats.available,'on your shelf'],['Lent Out',stats.lent,'with others'],['Borrowed',stats.borrowed,'from others']].map(([l,v,s])=>(
+                <div key={l} className="stat-card">
+                  <div className="stat-label">{l}</div>
+                  <div className="stat-value">{v}</div>
+                  <div className="stat-sub">{s}</div>
+                </div>
+              ))}
+            </div>
+
+            <div className="section-title" style={{marginTop:'1.5rem'}}>Books lent to others</div>
+            {books.filter(b=>b.status==='lent').length===0
+              ? <div style={{color:'var(--muted)',fontSize:13,marginBottom:'1.5rem'}}>No books currently lent out.</div>
+              : <div className="table-wrap" style={{marginBottom:'1.5rem'}}>
+                  <table>
+                    <thead><tr><th>Book</th><th>Author</th><th>Lent To</th><th>Language</th><th>Price</th></tr></thead>
+                    <tbody>{books.filter(b=>b.status==='lent').map(b=>(
+                      <tr key={b.id}><td><span style={{marginRight:8}}>{b.emoji}</span>{b.title}</td><td>{b.author}</td><td style={{color:'var(--amber)'}}>{b.lent_to||'—'}</td><td>{b.lang}</td><td>₹{b.price}</td></tr>
+                    ))}</tbody>
+                  </table>
+                </div>
+            }
+
+            <div className="section-title">Books borrowed from others</div>
+            {books.filter(b=>b.status==='borrowed').length===0
+              ? <div style={{color:'var(--muted)',fontSize:13}}>No books currently borrowed.</div>
+              : <div className="table-wrap">
+                  <table>
+                    <thead><tr><th>Book</th><th>Author</th><th>Borrowed From</th><th>Language</th><th>Price</th></tr></thead>
+                    <tbody>{books.filter(b=>b.status==='borrowed').map(b=>(
+                      <tr key={b.id}><td><span style={{marginRight:8}}>{b.emoji}</span>{b.title}</td><td>{b.author}</td><td style={{color:'#c87a7a'}}>{b.borrowed_from||'—'}</td><td>{b.lang}</td><td>₹{b.price}</td></tr>
+                    ))}</tbody>
+                  </table>
+                </div>
+            }
+          </>
+        )}
+
+        {/* ── Manage Tab ── */}
+        {mainTab==='manage' && isAdmin && (
+          <>
+            <div style={{display:'flex',justifyContent:'space-between',alignItems:'flex-start',marginBottom:'1.5rem',flexWrap:'wrap',gap:10}}>
+              <div>
+                <div className="page-title">Manage Books</div>
+                <div className="page-sub">Full CRUD control · {books.length} books in database</div>
+              </div>
+              <div style={{display:'flex',gap:8,flexWrap:'wrap'}}>
+                <button className="btn btn-outline" onClick={()=>setShowImport(true)}>⬆ Import Excel</button>
+                <button className="btn btn-green" onClick={exportExcel}>⬇ Export Excel</button>
+                <button className="btn btn-amber" onClick={openAdd}>+ Add New Book</button>
+              </div>
+            </div>
+
+            <div className="table-wrap">
+              <table>
+                <thead><tr><th>Book</th><th>Author</th><th>Language</th><th>Genre</th><th>Price</th><th>Status</th><th>Actions</th></tr></thead>
+                <tbody>
+                  {loading
+                    ? <tr><td colSpan={7} style={{textAlign:'center',color:'var(--muted)',padding:'2rem'}}>Loading...</td></tr>
+                    : books.map(b=>(
+                      <tr key={b.id}>
+                        <td style={{fontWeight:500}}><span style={{marginRight:8}}>{b.emoji}</span>{b.title}</td>
+                        <td style={{color:'var(--muted)'}}>{b.author}</td>
+                        <td><span className="badge badge-lang">{b.lang}</span></td>
+                        <td><span className="badge badge-genre">{b.genre}</span></td>
+                        <td>₹{b.price}</td>
+                        <td><span className={`badge ${b.status==='available'?'badge-available':b.status==='lent'?'badge-lent':'badge-borrowed'}`}>{b.status}</span></td>
+                        <td><div style={{display:'flex',gap:6}}>
+                          <button className="btn btn-outline btn-sm" onClick={()=>openEdit(b)}>Edit</button>
+                          <button className="btn btn-danger btn-sm" onClick={()=>deleteBook(b.id)}>Delete</button>
+                        </div></td>
+                      </tr>
+                    ))
+                  }
+                </tbody>
+              </table>
+            </div>
+          </>
+        )}
+      </div>
+
+      {/* ── Login Modal ── */}
+      {showLogin && (
+        <div className="modal-overlay" onClick={()=>setShowLogin(false)}>
+          <div className="modal" style={{maxWidth:360}} onClick={e=>e.stopPropagation()}>
+            <div className="modal-title">Admin Login</div>
+            <div className="form-group">
+              <label className="form-label">Email</label>
+              <input className="form-input" placeholder="admin@email.com" value={loginEmail} onChange={e=>setLoginEmail(e.target.value)}/>
+            </div>
+            <div className="form-group">
+              <label className="form-label">Password</label>
+              <input className="form-input" type="password" placeholder="••••••••" value={loginPass} onChange={e=>setLoginPass(e.target.value)} onKeyDown={e=>e.key==='Enter'&&handleLogin()}/>
+            </div>
+            {loginErr && <div style={{color:'#f09595',fontSize:12,marginBottom:12,padding:'8px',background:'#2a1a1a',borderRadius:6}}>{loginErr}</div>}
+            <button className="btn btn-amber" style={{width:'100%',justifyContent:'center',padding:'10px'}} onClick={handleLogin} disabled={loginLoading}>
+              {loginLoading ? '⏳ Signing in...' : 'Sign In'}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* ── Book Detail Modal ── */}
+      {viewBook && (
+        <div className="modal-overlay" onClick={()=>setViewBook(null)}>
+          <div className="modal" onClick={e=>e.stopPropagation()}>
+            <div className="book-detail">
+              <div className="book-detail-cover" style={{background:viewBook.cover_color||'#1a2a3a'}}>{viewBook.emoji||'📚'}</div>
+              <div className="book-detail-info">
+                <div className="detail-title">{viewBook.title}</div>
+                <div className="detail-author">by {viewBook.author}</div>
+                <div className="detail-row"><span className="detail-key">Language</span><span className="badge badge-lang">{viewBook.lang}</span></div>
+                <div className="detail-row"><span className="detail-key">Genre</span><span className="badge badge-genre">{viewBook.genre}</span></div>
+                <div className="detail-row"><span className="detail-key">Price</span><span style={{color:'var(--amber-light)',fontWeight:500}}>₹{viewBook.price}</span></div>
+                <div className="detail-row"><span className="detail-key">Status</span><span className={`badge ${viewBook.status==='available'?'badge-available':viewBook.status==='lent'?'badge-lent':'badge-borrowed'}`}>{viewBook.status}</span></div>
+                {viewBook.status==='lent'&&viewBook.lent_to&&<div className="detail-row"><span className="detail-key">Lent to</span><span style={{color:'var(--amber)'}}>{viewBook.lent_to}</span></div>}
+                {viewBook.status==='borrowed'&&viewBook.borrowed_from&&<div className="detail-row"><span className="detail-key">From</span><span style={{color:'#c87a7a'}}>{viewBook.borrowed_from}</span></div>}
+              </div>
+            </div>
+            {viewBook.description && <div style={{marginTop:16,padding:12,background:'var(--surface2)',borderRadius:8,fontSize:13,color:'var(--muted)',lineHeight:1.6}}>{viewBook.description}</div>}
+            <div style={{display:'flex',gap:10,justifyContent:'flex-end',marginTop:16}}>
+              {isAdmin&&<><button className="btn btn-outline" onClick={()=>{openEdit(viewBook);setViewBook(null);}}>Edit</button><button className="btn btn-danger" onClick={()=>deleteBook(viewBook.id)}>Delete</button></>}
+              <button className="btn btn-amber" onClick={()=>setViewBook(null)}>Close</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── Add / Edit Modal ── */}
+      {showForm && (
+        <div className="modal-overlay" onClick={()=>setShowForm(false)}>
+          <div className="modal" onClick={e=>e.stopPropagation()}>
+            <div className="modal-title">{editBook?'Edit Book':'Add New Book'}</div>
+            <div className="form-group">
+              <label className="form-label">Title *</label>
+              <input className="form-input" placeholder="Book title" value={formData.title} onChange={e=>setFormData({...formData,title:e.target.value})}/>
+            </div>
+            <div className="form-group">
+              <label className="form-label">Author *</label>
+              <input className="form-input" placeholder="Author name" value={formData.author} onChange={e=>setFormData({...formData,author:e.target.value})}/>
+            </div>
+            <div className="form-row">
+              <div className="form-group">
+                <label className="form-label">Language</label>
+                <select className="form-select" value={formData.lang} onChange={e=>setFormData({...formData,lang:e.target.value})}>
+                  {['English','Tamil','Hindi','French','German','Spanish','Other'].map(l=><option key={l}>{l}</option>)}
+                </select>
+              </div>
+              <div className="form-group">
+                <label className="form-label">Genre</label>
+                <select className="form-select" value={formData.genre} onChange={e=>setFormData({...formData,genre:e.target.value})}>
+                  {['Fiction','Non-fiction','Self-help','Literature','Historical','Science','Biography','Other'].map(g=><option key={g}>{g}</option>)}
+                </select>
+              </div>
+            </div>
+            <div className="form-row">
+              <div className="form-group">
+                <label className="form-label">Price (₹)</label>
+                <input className="form-input" type="number" placeholder="0" value={formData.price} onChange={e=>setFormData({...formData,price:e.target.value})}/>
+              </div>
+              <div className="form-group">
+                <label className="form-label">Status</label>
+                <select className="form-select" value={formData.status} onChange={e=>setFormData({...formData,status:e.target.value})}>
+                  <option value="available">Available</option>
+                  <option value="lent">Lent Out</option>
+                  <option value="borrowed">Borrowed</option>
+                </select>
+              </div>
+            </div>
+            {formData.status==='lent'&&<div className="form-group"><label className="form-label">Lent To</label><input className="form-input" placeholder="Person's name" value={formData.lent_to} onChange={e=>setFormData({...formData,lent_to:e.target.value})}/></div>}
+            {formData.status==='borrowed'&&<div className="form-group"><label className="form-label">Borrowed From</label><input className="form-input" placeholder="Source name" value={formData.borrowed_from} onChange={e=>setFormData({...formData,borrowed_from:e.target.value})}/></div>}
+            <div className="form-group">
+              <label className="form-label">Cover Emoji</label>
+              <div style={{display:'flex',gap:8,flexWrap:'wrap',marginTop:4}}>
+                {COVERS.map(e=><span key={e} onClick={()=>setFormData({...formData,emoji:e})} style={{fontSize:'1.5rem',cursor:'pointer',padding:4,borderRadius:6,background:formData.emoji===e?'var(--surface3)':'transparent',border:formData.emoji===e?'1px solid var(--amber)':'1px solid transparent'}}>{e}</span>)}
+              </div>
+            </div>
+            <div className="form-group">
+              <label className="form-label">Description</label>
+              <textarea className="form-input" rows={3} placeholder="Brief description..." value={formData.description} onChange={e=>setFormData({...formData,description:e.target.value})}/>
+            </div>
+            <div className="modal-actions">
+              <button className="btn btn-outline" onClick={()=>setShowForm(false)}>Cancel</button>
+              <button className="btn btn-amber" onClick={saveBook} disabled={saving}>{saving?'Saving...':editBook?'Save Changes':'Add Book'}</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── Import Modal ── */}
+      {showImport && (
+        <div className="modal-overlay" onClick={()=>setShowImport(false)}>
+          <div className="modal" onClick={e=>e.stopPropagation()}>
+            <div className="modal-title">Import from Excel</div>
+            <p style={{fontSize:13,color:'var(--muted)',marginBottom:16,lineHeight:1.6}}>
+              Your Excel file should have these column headers: <br/>
+              <code style={{fontSize:11,color:'var(--amber-light)'}}>Title, Author, Price, Language, Genre, Status, Lent To, Borrowed From, Description</code>
+            </p>
+            <div className="import-zone" onClick={()=>fileRef.current.click()}
+              onDragOver={e=>{e.preventDefault();e.currentTarget.classList.add('drag')}}
+              onDragLeave={e=>e.currentTarget.classList.remove('drag')}
+              onDrop={e=>{e.preventDefault();e.currentTarget.classList.remove('drag');importExcel(e.dataTransfer.files[0]);}}>
+              <div style={{fontSize:'2rem',marginBottom:8}}>📂</div>
+              <div>Click to choose or drag & drop your .xlsx file here</div>
+            </div>
+            <input ref={fileRef} type="file" accept=".xlsx,.xls" style={{display:'none'}} onChange={e=>importExcel(e.target.files[0])}/>
+            <div style={{display:'flex',gap:10,justifyContent:'flex-end',marginTop:8}}>
+              <button className="btn btn-outline" onClick={()=>setShowImport(false)}>Cancel</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+</script>
+</body>
+</html>
